@@ -1,15 +1,45 @@
 # Dependencies
 node_modules/
 
-# Build output
+# Build & Release Output
 dist/
-tsconfig.tsbuildinfo
+out/
+release/
+coverage/
+.vite/
+*.tsbuildinfo
 
-# Local environment config (use .env.example as template)
+# Sensitive Environment & Secrets (keep .env.example as template)
 .env
-.env.local
-.env.*.local
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.crt
 
-# OS & Editor
+# Firebase & Google Cloud Credentials / Local Cache
+.firebase/
+firebase-debug.log*
+firestore-debug.log*
+ui-debug.log*
+*service-account*.json
+*serviceAccount*.json
+google-services.json
+GoogleService-Info.plist
+
+# Private Ledger Data & Exported Guest Spreadsheets
+ledger.json
+ledger.json.tmp
+*.xlsx
+*.xls
+*.csv
+backups/
+data/
+
+# OS, Editor & Logs
 .DS_Store
+Thumbs.db
 *.log
+.vscode/
+.idea/
