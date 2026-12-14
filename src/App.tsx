@@ -249,6 +249,7 @@ export default function App() {
 
   const saveTimerRef = useRef<number | null>(null);
   const metaSyncTimerRef = useRef<number | null>(null);
+  const entrySyncTimersRef = useRef<Map<string, number>>(new Map());
   const toastTimerRef = useRef<number | null>(null);
   const ledgerRef = useRef<LedgerState>(ledger);
   ledgerRef.current = ledger;
@@ -444,18 +445,41 @@ export default function App() {
   );
 
   const pushEntryIfConnected = useCallback(
-    (entry: GiftEntry) => {
+    (entry: GiftEntry, immediate = false) => {
       if (!firebaseConfig || !roomCode) return;
       if (!isPopulatedEntry(entry)) return;
-      syncEntryToCloud(firebaseConfig, roomCode, entry).catch((err) => {
-        console.error('Failed to sync guest entry:', err);
-      });
+
+      const existingTimer = entrySyncTimersRef.current.get(entry.id);
+      if (existingTimer) {
+        window.clearTimeout(existingTimer);
+        entrySyncTimersRef.current.delete(entry.id);
+      }
+
+      if (immediate) {
+        syncEntryToCloud(firebaseConfig, roomCode, entry).catch((err) => {
+          console.error('Failed to sync guest entry:', err);
+        });
+        return;
+      }
+
+      const timerId = window.setTimeout(() => {
+        entrySyncTimersRef.current.delete(entry.id);
+        syncEntryToCloud(firebaseConfig, roomCode, entry).catch((err) => {
+          console.error('Failed to sync guest entry:', err);
+        });
+      }, 500);
+      entrySyncTimersRef.current.set(entry.id, timerId);
     },
     [firebaseConfig, roomCode]
   );
 
   const deleteEntryIfConnected = useCallback(
     (entryId: string) => {
+      const existingTimer = entrySyncTimersRef.current.get(entryId);
+      if (existingTimer) {
+        window.clearTimeout(existingTimer);
+        entrySyncTimersRef.current.delete(entryId);
+      }
       if (!firebaseConfig || !roomCode) return;
       deleteEntryFromCloud(firebaseConfig, roomCode, entryId).catch((err) => {
         console.error('Failed to delete guest entry from cloud:', err);
@@ -463,6 +487,17 @@ export default function App() {
     },
     [firebaseConfig, roomCode]
   );
+
+  // Clear pending per-entry debounce timers on unmount or room switch
+  useEffect(() => {
+    const timers = entrySyncTimersRef.current;
+    return () => {
+      for (const timerId of timers.values()) {
+        window.clearTimeout(timerId);
+      }
+      timers.clear();
+    };
+  }, [firebaseConfig, roomCode]);
 
   // Derived summaries (always across all entries for the top KPI & category breakdown)
   const grandTotals = useMemo(
@@ -597,23 +632,26 @@ export default function App() {
     }
   };
 
-  const handleUpdateEntry = (id: string, patch: Partial<GiftEntry>) => {
-    const res = crudUpdateGuestEntry(ledger, id, patch);
-    if (!res.ok) {
-      showToast(t.crudErrors[res.code]);
-      return;
-    }
-    setLedger(res.state);
-    const updated = res.state.entries.find((e) => e.id === id);
-    if (updated) {
-      pushEntryIfConnected(updated);
-    }
-  };
+  const handleUpdateEntry = useCallback(
+    (id: string, patch: Partial<GiftEntry>) => {
+      const res = crudUpdateGuestEntry(ledgerRef.current, id, patch);
+      if (!res.ok) {
+        showToast(t.crudErrors[res.code]);
+        return;
+      }
+      setLedger(res.state);
+      const updated = res.state.entries.find((e) => e.id === id);
+      if (updated) {
+        pushEntryIfConnected(updated, false);
+      }
+    },
+    [pushEntryIfConnected, showToast, t.crudErrors]
+  );
 
   const handleCreateGuestStrict = (
     input: CreateGuestInput
   ): { ok: true } | { ok: false; code: CrudErrorCode; field?: string } => {
-    const res = crudCreateGuestEntry(ledger, input);
+    const res = crudCreateGuestEntry(ledgerRef.current, input);
     if (!res.ok) {
       return { ok: false, code: res.code, field: res.field };
     }
@@ -621,7 +659,7 @@ export default function App() {
     if (res.createdId) {
       const created = res.state.entries.find((e) => e.id === res.createdId);
       if (created) {
-        pushEntryIfConnected(created);
+        pushEntryIfConnected(created, true);
       }
     }
     setActiveSheet('guests');
@@ -638,7 +676,7 @@ export default function App() {
       next.splice(insertAt, 0, entry);
       return { ...prev, entries: next };
     });
-    pushEntryIfConnected(entry);
+    pushEntryIfConnected(entry, true);
     setLastDeleted(null);
     showToast(t.restoredGuestToast, false);
   }, [lastDeleted, pushEntryIfConnected, showToast, t.restoredGuestToast]);
@@ -659,50 +697,56 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [lastDeleted, handleUndoDelete]);
 
-  const executeDeleteEntry = (id: string) => {
-    const res = crudDeleteGuestEntry(ledger, id);
-    if (!res.ok) {
-      showToast(t.crudErrors[res.code]);
-      return;
-    }
+  const executeDeleteEntry = useCallback(
+    (id: string) => {
+      const res = crudDeleteGuestEntry(ledgerRef.current, id);
+      if (!res.ok) {
+        showToast(t.crudErrors[res.code]);
+        return;
+      }
 
-    if (res.deletedEntry && isPopulatedEntry(res.deletedEntry)) {
-      setLastDeleted({
-        entry: res.deletedEntry,
-        index: res.deletedIndex ?? 0,
+      if (res.deletedEntry && isPopulatedEntry(res.deletedEntry)) {
+        setLastDeleted({
+          entry: res.deletedEntry,
+          index: res.deletedIndex ?? 0,
+        });
+        showToast(
+          res.deletedEntry.guestName
+            ? `${t.deletedGuestToast}: ${res.deletedEntry.guestName}`
+            : t.deletedGuestToast,
+          true
+        );
+      }
+
+      const defaultCat = res.state.categories[0]?.id ?? 'dad-relative';
+      setLedger({
+        ...res.state,
+        entries:
+          res.state.entries.length > 0
+            ? res.state.entries
+            : [createEmptyEntry(defaultCat)],
       });
-      showToast(
-        res.deletedEntry.guestName
-          ? `${t.deletedGuestToast}: ${res.deletedEntry.guestName}`
-          : t.deletedGuestToast,
-        true
-      );
-    }
+      deleteEntryIfConnected(id);
+    },
+    [deleteEntryIfConnected, showToast, t.crudErrors, t.deletedGuestToast]
+  );
 
-    const defaultCat = res.state.categories[0]?.id ?? 'dad-relative';
-    setLedger({
-      ...res.state,
-      entries:
-        res.state.entries.length > 0
-          ? res.state.entries
-          : [createEmptyEntry(defaultCat)],
-    });
-    deleteEntryIfConnected(id);
-  };
-
-  const handleDeleteEntry = (id: string) => {
-    const target = ledger.entries.find((item) => item.id === id);
-    if (!target) {
-      showToast(t.crudErrors.ENTRY_NOT_FOUND);
-      return;
-    }
-    // Require strict confirmation when deleting a populated guest record
-    if (isPopulatedEntry(target)) {
-      setPendingDeleteEntry(target);
-      return;
-    }
-    executeDeleteEntry(id);
-  };
+  const handleDeleteEntry = useCallback(
+    (id: string) => {
+      const target = ledgerRef.current.entries.find((item) => item.id === id);
+      if (!target) {
+        showToast(t.crudErrors.ENTRY_NOT_FOUND);
+        return;
+      }
+      // Require strict confirmation when deleting a populated guest record
+      if (isPopulatedEntry(target)) {
+        setPendingDeleteEntry(target);
+        return;
+      }
+      executeDeleteEntry(id);
+    },
+    [executeDeleteEntry, showToast, t.crudErrors.ENTRY_NOT_FOUND]
+  );
 
   const handleAddRow = () => {
     const defaultCat =
@@ -769,7 +813,7 @@ export default function App() {
       entries: samples,
     }));
     for (const entry of samples) {
-      pushEntryIfConnected(entry);
+      pushEntryIfConnected(entry, true);
     }
     showToast(t.sampleLoadedToast);
   };

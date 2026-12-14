@@ -1,4 +1,4 @@
-import React, { useMemo, useRef } from 'react';
+import React, { useCallback, useMemo, useRef } from 'react';
 import {
   ArrowUpDown,
   ArrowUp,
@@ -22,7 +22,7 @@ import {
   formatKhr,
   formatUsd,
 } from '../utils/calculations';
-import { getCategoryLabel, TRANSLATIONS } from '../utils/i18n';
+import { getCategoryLabel, TRANSLATIONS, Translations } from '../utils/i18n';
 import { CellSelectOption, CellSelectPopover } from './CellSelectPopover';
 
 export type SortField =
@@ -33,6 +33,293 @@ export type SortField =
   | 'amountKhr'
   | 'totalUsd';
 export type SortDirection = 'asc' | 'desc';
+
+interface GuestItemProps {
+  entry: GiftEntry;
+  rowIndex: number;
+  exchangeRate: number;
+  categoryOptions: CellSelectOption[];
+  giftTypeOptions: CellSelectOption[];
+  t: Translations;
+  onUpdateEntry: (id: string, patch: Partial<GiftEntry>) => void;
+  onDeleteEntry: (id: string) => void;
+  onCellKeyDown?: (
+    e: React.KeyboardEvent<HTMLElement>,
+    rowIndex: number,
+    colIndex: number
+  ) => void;
+}
+
+const MobileGuestCard = React.memo<GuestItemProps>(
+  ({
+    entry,
+    rowIndex,
+    exchangeRate,
+    categoryOptions,
+    giftTypeOptions,
+    t,
+    onUpdateEntry,
+    onDeleteEntry,
+  }) => {
+    const rowTotalUsd = calculateRowTotalUsd(entry, exchangeRate);
+
+    return (
+      <div className="bg-white rounded-xl border border-[#dcdaf0] p-2.5 shadow-2xs space-y-2">
+        <div className="flex items-center gap-2">
+          <span className="w-6 h-6 rounded-full bg-[#f1f0fa] text-[#3f3a75] text-xs font-bold flex items-center justify-center shrink-0 tabular-nums">
+            {rowIndex + 1}
+          </span>
+          <input
+            type="text"
+            value={entry.guestName}
+            onChange={(e) =>
+              onUpdateEntry(entry.id, { guestName: e.target.value })
+            }
+            placeholder={t.guestNamePlaceholder}
+            className="khmer-text flex-1 min-w-0 text-sm font-semibold text-[#1c1a30] bg-[#fafafe] border border-[#e4e3f0] rounded-lg px-2.5 py-1 focus:outline-none focus:ring-2 focus:ring-[#564ec2]"
+          />
+          <button
+            type="button"
+            onClick={() => onDeleteEntry(entry.id)}
+            aria-label={t.deleteRowTitle}
+            className="apple-press p-1.5 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-full shrink-0 cursor-pointer"
+          >
+            <Trash2 className="w-4 h-4" />
+          </button>
+        </div>
+
+        <div className="grid grid-cols-2 gap-1.5">
+          <div className="border border-[#e4e3f0] rounded-lg overflow-hidden">
+            <CellSelectPopover
+              value={entry.categoryId}
+              options={categoryOptions}
+              onChange={(val) => onUpdateEntry(entry.id, { categoryId: val })}
+              ariaLabel={`Category for row ${rowIndex + 1}`}
+              rowIndex={rowIndex}
+              colIndex={1}
+            />
+          </div>
+          <div className="border border-[#e4e3f0] rounded-lg overflow-hidden">
+            <CellSelectPopover
+              value={entry.giftType}
+              options={giftTypeOptions}
+              onChange={(val) =>
+                onUpdateEntry(entry.id, { giftType: val as GiftType })
+              }
+              ariaLabel={`Gift type for row ${rowIndex + 1}`}
+              rowIndex={rowIndex}
+              colIndex={2}
+            />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-3 gap-1.5">
+          <div>
+            <label className="block text-[11px] font-semibold text-slate-600 mb-0.5">
+              {t.colUsd}
+            </label>
+            <input
+              type="number"
+              min={0}
+              step="any"
+              value={entry.amountUsd === 0 ? '' : entry.amountUsd}
+              onChange={(e) => {
+                const raw = e.target.value;
+                const num = raw === '' ? 0 : Math.max(0, Number(raw));
+                onUpdateEntry(entry.id, {
+                  amountUsd: Number.isFinite(num) ? num : 0,
+                });
+              }}
+              placeholder="0.00"
+              className="w-full text-right text-sm font-semibold tabular-nums text-[#2e2959] bg-[#fafafe] border border-[#e4e3f0] rounded-lg px-2 py-1 focus:outline-none focus:ring-2 focus:ring-[#564ec2]"
+            />
+          </div>
+          <div>
+            <label className="block text-[11px] font-semibold text-slate-600 mb-0.5">
+              {t.colKhr}
+            </label>
+            <input
+              type="number"
+              min={0}
+              step={1000}
+              value={entry.amountKhr === 0 ? '' : entry.amountKhr}
+              onChange={(e) => {
+                const raw = e.target.value;
+                const num = raw === '' ? 0 : Math.max(0, Number(raw));
+                onUpdateEntry(entry.id, {
+                  amountKhr: Number.isFinite(num) ? num : 0,
+                });
+              }}
+              placeholder="0"
+              className="w-full text-right text-sm font-semibold tabular-nums text-[#1c1a30] bg-[#fafafe] border border-[#e4e3f0] rounded-lg px-2 py-1 focus:outline-none focus:ring-2 focus:ring-[#564ec2]"
+            />
+          </div>
+          <div className="bg-[#f4f3fc] rounded-lg px-2 py-1 flex flex-col justify-center text-right">
+            <span className="text-[10px] font-semibold text-[#3f3a75]">
+              {t.colTotalUsd}
+            </span>
+            <span className="text-sm font-bold tabular-nums text-[#252340]">
+              {rowTotalUsd > 0 ? formatUsd(rowTotalUsd) : '—'}
+            </span>
+          </div>
+        </div>
+
+        <input
+          type="text"
+          value={entry.notes}
+          onChange={(e) => onUpdateEntry(entry.id, { notes: e.target.value })}
+          placeholder={t.notesPlaceholder}
+          className="khmer-text w-full text-xs text-slate-700 bg-[#fafafe] border border-[#e4e3f0] rounded-lg px-2.5 py-1 focus:outline-none focus:ring-2 focus:ring-[#564ec2]"
+        />
+      </div>
+    );
+  }
+);
+
+const DesktopGuestRow = React.memo<GuestItemProps>(
+  ({
+    entry,
+    rowIndex,
+    exchangeRate,
+    categoryOptions,
+    giftTypeOptions,
+    t,
+    onUpdateEntry,
+    onDeleteEntry,
+    onCellKeyDown,
+  }) => {
+    const rowTotalUsd = calculateRowTotalUsd(entry, exchangeRate);
+
+    return (
+      <tr className="group odd:bg-white even:bg-[#faf9fe] hover:bg-[#f2f1fb] transition-colors">
+        {/* Row Number */}
+        <td className="text-center text-sm font-semibold text-slate-500 bg-[#f5f4fc] border-r border-[#e4e3f0] select-none tabular-nums">
+          {rowIndex + 1}
+        </td>
+
+        {/* Guest Name (supports Khmer & English Unicode) */}
+        <td className="p-0 border-r border-[#e4e3f0]">
+          <input
+            type="text"
+            value={entry.guestName}
+            data-cell-row={rowIndex}
+            data-cell-col={0}
+            onChange={(e) =>
+              onUpdateEntry(entry.id, { guestName: e.target.value })
+            }
+            onKeyDown={(e) => onCellKeyDown?.(e, rowIndex, 0)}
+            placeholder={t.guestNamePlaceholder}
+            className="sheet-cell-input khmer-text w-full h-11 px-2.5 text-[15px] font-medium text-[#1c1a30] bg-transparent placeholder:text-slate-400"
+          />
+        </td>
+
+        {/* Category Custom Popover Picker */}
+        <td className="p-0 border-r border-[#eeedf6]">
+          <CellSelectPopover
+            value={entry.categoryId}
+            options={categoryOptions}
+            onChange={(val) => onUpdateEntry(entry.id, { categoryId: val })}
+            ariaLabel={`Category for row ${rowIndex + 1}`}
+            rowIndex={rowIndex}
+            colIndex={1}
+            onCellKeyDown={(e) => onCellKeyDown?.(e, rowIndex, 1)}
+          />
+        </td>
+
+        {/* Gift Type Custom Popover Picker */}
+        <td className="p-0 border-r border-[#eeedf6]">
+          <CellSelectPopover
+            value={entry.giftType}
+            options={giftTypeOptions}
+            onChange={(val) =>
+              onUpdateEntry(entry.id, { giftType: val as GiftType })
+            }
+            ariaLabel={`Gift type for row ${rowIndex + 1}`}
+            rowIndex={rowIndex}
+            colIndex={2}
+            onCellKeyDown={(e) => onCellKeyDown?.(e, rowIndex, 2)}
+          />
+        </td>
+
+        {/* USD Amount */}
+        <td className="p-0 border-r border-[#e4e3f0]">
+          <input
+            type="number"
+            min={0}
+            step="any"
+            value={entry.amountUsd === 0 ? '' : entry.amountUsd}
+            data-cell-row={rowIndex}
+            data-cell-col={3}
+            onChange={(e) => {
+              const raw = e.target.value;
+              const num = raw === '' ? 0 : Math.max(0, Number(raw));
+              onUpdateEntry(entry.id, {
+                amountUsd: Number.isFinite(num) ? num : 0,
+              });
+            }}
+            onKeyDown={(e) => onCellKeyDown?.(e, rowIndex, 3)}
+            placeholder="0.00"
+            className="sheet-cell-input w-full h-11 px-2.5 text-right text-[15px] font-semibold tabular-nums text-[#2e2959] bg-transparent placeholder:text-slate-400"
+          />
+        </td>
+
+        {/* KHR Amount */}
+        <td className="p-0 border-r border-[#e4e3f0]">
+          <input
+            type="number"
+            min={0}
+            step={1000}
+            value={entry.amountKhr === 0 ? '' : entry.amountKhr}
+            data-cell-row={rowIndex}
+            data-cell-col={4}
+            onChange={(e) => {
+              const raw = e.target.value;
+              const num = raw === '' ? 0 : Math.max(0, Number(raw));
+              onUpdateEntry(entry.id, {
+                amountKhr: Number.isFinite(num) ? num : 0,
+              });
+            }}
+            onKeyDown={(e) => onCellKeyDown?.(e, rowIndex, 4)}
+            placeholder="0"
+            className="sheet-cell-input w-full h-11 px-2.5 text-right text-[15px] font-semibold tabular-nums text-[#1c1a30] bg-transparent placeholder:text-slate-400"
+          />
+        </td>
+
+        {/* Auto-Calculated Total (USD) */}
+        <td className="px-3.5 py-2 text-right text-[15px] font-bold tabular-nums text-[#252340] bg-[#f4f3fc] border-r border-[#e4e3f0] select-all">
+          {rowTotalUsd > 0 ? formatUsd(rowTotalUsd) : '—'}
+        </td>
+
+        {/* Notes */}
+        <td className="p-0 border-r border-[#e4e3f0]">
+          <input
+            type="text"
+            value={entry.notes}
+            data-cell-row={rowIndex}
+            data-cell-col={5}
+            onChange={(e) => onUpdateEntry(entry.id, { notes: e.target.value })}
+            onKeyDown={(e) => onCellKeyDown?.(e, rowIndex, 5)}
+            placeholder={t.notesPlaceholder}
+            className="sheet-cell-input khmer-text w-full h-11 px-2.5 text-sm text-slate-700 bg-transparent placeholder:text-slate-400"
+          />
+        </td>
+
+        {/* Delete Action */}
+        <td className="text-center p-0">
+          <button
+            type="button"
+            onClick={() => onDeleteEntry(entry.id)}
+            aria-label={t.deleteRowTitle}
+            title={t.deleteRowTitle}
+            className="apple-press p-2 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-full cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#564ec2]"
+          >
+            <Trash2 className="w-4 h-4" />
+          </button>
+        </td>
+      </tr>
+    );
+  }
+);
 
 interface SpreadsheetGridProps {
   language: Language;
@@ -64,6 +351,11 @@ export const SpreadsheetGrid: React.FC<SpreadsheetGridProps> = ({
   onAddRowAndFocus,
 }) => {
   const tableContainerRef = useRef<HTMLDivElement>(null);
+  const entryCountRef = useRef(entries.length);
+  entryCountRef.current = entries.length;
+  const onAddRowRef = useRef(onAddRowAndFocus);
+  onAddRowRef.current = onAddRowAndFocus;
+
   const t = TRANSLATIONS[language];
 
   const categoryOptions: CellSelectOption[] = useMemo(
@@ -97,7 +389,7 @@ export const SpreadsheetGrid: React.FC<SpreadsheetGridProps> = ({
     [t.giftTypes]
   );
 
-  const focusCell = (rowIndex: number, colIndex: number) => {
+  const focusCell = useCallback((rowIndex: number, colIndex: number) => {
     const selector = `[data-cell-row="${rowIndex}"][data-cell-col="${colIndex}"]`;
     const el = tableContainerRef.current?.querySelector<HTMLElement>(selector);
     if (el) {
@@ -106,36 +398,45 @@ export const SpreadsheetGrid: React.FC<SpreadsheetGridProps> = ({
         el.select();
       }
     }
-  };
+  }, []);
 
-  const handleCellKeyDown = (
-    e: React.KeyboardEvent<HTMLElement>,
-    rowIndex: number,
-    colIndex: number
-  ) => {
-    // Respect IME composition (important for Khmer Unicode keyboards)
-    if (e.nativeEvent.isComposing) return;
+  const handleCellKeyDown = useCallback(
+    (
+      e: React.KeyboardEvent<HTMLElement>,
+      rowIndex: number,
+      colIndex: number
+    ) => {
+      // Respect IME composition (important for Khmer Unicode keyboards)
+      if (e.nativeEvent.isComposing) return;
 
-    if (e.key === 'Enter') {
-      e.preventDefault();
-      if (rowIndex < entries.length - 1) {
-        focusCell(rowIndex + 1, colIndex);
-      } else {
-        onAddRowAndFocus();
-        setTimeout(() => focusCell(rowIndex + 1, 0), 30);
-      }
-    } else if (e.key === 'ArrowDown' && !(e.currentTarget instanceof HTMLSelectElement)) {
-      if (rowIndex < entries.length - 1) {
+      if (e.key === 'Enter') {
         e.preventDefault();
-        focusCell(rowIndex + 1, colIndex);
+        if (rowIndex < entryCountRef.current - 1) {
+          focusCell(rowIndex + 1, colIndex);
+        } else {
+          onAddRowRef.current();
+          setTimeout(() => focusCell(rowIndex + 1, 0), 30);
+        }
+      } else if (
+        e.key === 'ArrowDown' &&
+        !(e.currentTarget instanceof HTMLSelectElement)
+      ) {
+        if (rowIndex < entryCountRef.current - 1) {
+          e.preventDefault();
+          focusCell(rowIndex + 1, colIndex);
+        }
+      } else if (
+        e.key === 'ArrowUp' &&
+        !(e.currentTarget instanceof HTMLSelectElement)
+      ) {
+        if (rowIndex > 0) {
+          e.preventDefault();
+          focusCell(rowIndex - 1, colIndex);
+        }
       }
-    } else if (e.key === 'ArrowUp' && !(e.currentTarget instanceof HTMLSelectElement)) {
-      if (rowIndex > 0) {
-        e.preventDefault();
-        focusCell(rowIndex - 1, colIndex);
-      }
-    }
-  };
+    },
+    [focusCell]
+  );
 
   const renderSortIcon = (field: SortField) => {
     if (sortField !== field) {
@@ -157,126 +458,19 @@ export const SpreadsheetGrid: React.FC<SpreadsheetGridProps> = ({
             {t.noMatchingGuests}
           </div>
         ) : (
-          entries.map((entry, rowIndex) => {
-            const rowTotalUsd = calculateRowTotalUsd(entry, exchangeRate);
-            return (
-              <div
-                key={entry.id}
-                className="bg-white rounded-xl border border-[#dcdaf0] p-2.5 shadow-2xs space-y-2"
-              >
-                <div className="flex items-center gap-2">
-                  <span className="w-6 h-6 rounded-full bg-[#f1f0fa] text-[#3f3a75] text-xs font-bold flex items-center justify-center shrink-0 tabular-nums">
-                    {rowIndex + 1}
-                  </span>
-                  <input
-                    type="text"
-                    value={entry.guestName}
-                    onChange={(e) =>
-                      onUpdateEntry(entry.id, { guestName: e.target.value })
-                    }
-                    placeholder={t.guestNamePlaceholder}
-                    className="khmer-text flex-1 min-w-0 text-sm font-semibold text-[#1c1a30] bg-[#fafafe] border border-[#e4e3f0] rounded-lg px-2.5 py-1 focus:outline-none focus:ring-2 focus:ring-[#564ec2]"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => onDeleteEntry(entry.id)}
-                    aria-label={t.deleteRowTitle}
-                    className="apple-press p-1.5 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-full shrink-0 cursor-pointer"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
-                </div>
-
-                <div className="grid grid-cols-2 gap-1.5">
-                  <div className="border border-[#e4e3f0] rounded-lg overflow-hidden">
-                    <CellSelectPopover
-                      value={entry.categoryId}
-                      options={categoryOptions}
-                      onChange={(val) =>
-                        onUpdateEntry(entry.id, { categoryId: val })
-                      }
-                      ariaLabel={`Category for row ${rowIndex + 1}`}
-                      rowIndex={rowIndex}
-                      colIndex={1}
-                    />
-                  </div>
-                  <div className="border border-[#e4e3f0] rounded-lg overflow-hidden">
-                    <CellSelectPopover
-                      value={entry.giftType}
-                      options={giftTypeOptions}
-                      onChange={(val) =>
-                        onUpdateEntry(entry.id, { giftType: val as GiftType })
-                      }
-                      ariaLabel={`Gift type for row ${rowIndex + 1}`}
-                      rowIndex={rowIndex}
-                      colIndex={2}
-                    />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-3 gap-1.5">
-                  <div>
-                    <label className="block text-[11px] font-semibold text-slate-600 mb-0.5">
-                      {t.colUsd}
-                    </label>
-                    <input
-                      type="number"
-                      min={0}
-                      step="any"
-                      value={entry.amountUsd === 0 ? '' : entry.amountUsd}
-                      onChange={(e) => {
-                        const raw = e.target.value;
-                        const num = raw === '' ? 0 : Math.max(0, Number(raw));
-                        onUpdateEntry(entry.id, {
-                          amountUsd: Number.isFinite(num) ? num : 0,
-                        });
-                      }}
-                      placeholder="0.00"
-                      className="w-full text-right text-sm font-semibold tabular-nums text-[#2e2959] bg-[#fafafe] border border-[#e4e3f0] rounded-lg px-2 py-1 focus:outline-none focus:ring-2 focus:ring-[#564ec2]"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-[11px] font-semibold text-slate-600 mb-0.5">
-                      {t.colKhr}
-                    </label>
-                    <input
-                      type="number"
-                      min={0}
-                      step={1000}
-                      value={entry.amountKhr === 0 ? '' : entry.amountKhr}
-                      onChange={(e) => {
-                        const raw = e.target.value;
-                        const num = raw === '' ? 0 : Math.max(0, Number(raw));
-                        onUpdateEntry(entry.id, {
-                          amountKhr: Number.isFinite(num) ? num : 0,
-                        });
-                      }}
-                      placeholder="0"
-                      className="w-full text-right text-sm font-semibold tabular-nums text-[#1c1a30] bg-[#fafafe] border border-[#e4e3f0] rounded-lg px-2 py-1 focus:outline-none focus:ring-2 focus:ring-[#564ec2]"
-                    />
-                  </div>
-                  <div className="bg-[#f4f3fc] rounded-lg px-2 py-1 flex flex-col justify-center text-right">
-                    <span className="text-[10px] font-semibold text-[#3f3a75]">
-                      {t.colTotalUsd}
-                    </span>
-                    <span className="text-sm font-bold tabular-nums text-[#252340]">
-                      {rowTotalUsd > 0 ? formatUsd(rowTotalUsd) : '—'}
-                    </span>
-                  </div>
-                </div>
-
-                <input
-                  type="text"
-                  value={entry.notes}
-                  onChange={(e) =>
-                    onUpdateEntry(entry.id, { notes: e.target.value })
-                  }
-                  placeholder={t.notesPlaceholder}
-                  className="khmer-text w-full text-xs text-slate-700 bg-[#fafafe] border border-[#e4e3f0] rounded-lg px-2.5 py-1 focus:outline-none focus:ring-2 focus:ring-[#564ec2]"
-                />
-              </div>
-            );
-          })
+          entries.map((entry, rowIndex) => (
+            <MobileGuestCard
+              key={entry.id}
+              entry={entry}
+              rowIndex={rowIndex}
+              exchangeRate={exchangeRate}
+              categoryOptions={categoryOptions}
+              giftTypeOptions={giftTypeOptions}
+              t={t}
+              onUpdateEntry={onUpdateEntry}
+              onDeleteEntry={onDeleteEntry}
+            />
+          ))
         )}
 
         <button
@@ -379,145 +573,20 @@ export const SpreadsheetGrid: React.FC<SpreadsheetGridProps> = ({
                 </td>
               </tr>
             ) : (
-              entries.map((entry, rowIndex) => {
-                const rowTotalUsd = calculateRowTotalUsd(entry, exchangeRate);
-
-                return (
-                  <tr
-                    key={entry.id}
-                    className="group odd:bg-white even:bg-[#faf9fe] hover:bg-[#f2f1fb] transition-colors"
-                  >
-                    {/* Row Number */}
-                    <td className="text-center text-sm font-semibold text-slate-500 bg-[#f5f4fc] border-r border-[#e4e3f0] select-none tabular-nums">
-                      {rowIndex + 1}
-                    </td>
-
-                    {/* Guest Name (supports Khmer & English Unicode) */}
-                    <td className="p-0 border-r border-[#e4e3f0]">
-                      <input
-                        type="text"
-                        value={entry.guestName}
-                        data-cell-row={rowIndex}
-                        data-cell-col={0}
-                        onChange={(e) =>
-                          onUpdateEntry(entry.id, { guestName: e.target.value })
-                        }
-                        onKeyDown={(e) => handleCellKeyDown(e, rowIndex, 0)}
-                        placeholder={t.guestNamePlaceholder}
-                        className="sheet-cell-input khmer-text w-full h-11 px-2.5 text-[15px] font-medium text-[#1c1a30] bg-transparent placeholder:text-slate-400"
-                      />
-                    </td>
-
-                    {/* Category Custom Popover Picker */}
-                    <td className="p-0 border-r border-[#eeedf6]">
-                      <CellSelectPopover
-                        value={entry.categoryId}
-                        options={categoryOptions}
-                        onChange={(val) =>
-                          onUpdateEntry(entry.id, { categoryId: val })
-                        }
-                        ariaLabel={`Category for row ${rowIndex + 1}`}
-                        rowIndex={rowIndex}
-                        colIndex={1}
-                        onCellKeyDown={(e) => handleCellKeyDown(e, rowIndex, 1)}
-                      />
-                    </td>
-
-                    {/* Gift Type Custom Popover Picker */}
-                    <td className="p-0 border-r border-[#eeedf6]">
-                      <CellSelectPopover
-                        value={entry.giftType}
-                        options={giftTypeOptions}
-                        onChange={(val) =>
-                          onUpdateEntry(entry.id, { giftType: val as GiftType })
-                        }
-                        ariaLabel={`Gift type for row ${rowIndex + 1}`}
-                        rowIndex={rowIndex}
-                        colIndex={2}
-                        onCellKeyDown={(e) => handleCellKeyDown(e, rowIndex, 2)}
-                      />
-                    </td>
-
-                    {/* USD Amount */}
-                    <td className="p-0 border-r border-[#e4e3f0]">
-                      <input
-                        type="number"
-                        min={0}
-                        step="any"
-                        value={entry.amountUsd === 0 ? '' : entry.amountUsd}
-                        data-cell-row={rowIndex}
-                        data-cell-col={3}
-                        onChange={(e) => {
-                          const raw = e.target.value;
-                          const num = raw === '' ? 0 : Math.max(0, Number(raw));
-                          onUpdateEntry(entry.id, {
-                            amountUsd: Number.isFinite(num) ? num : 0,
-                          });
-                        }}
-                        onKeyDown={(e) => handleCellKeyDown(e, rowIndex, 3)}
-                        placeholder="0.00"
-                        className="sheet-cell-input w-full h-11 px-2.5 text-right text-[15px] font-semibold tabular-nums text-[#2e2959] bg-transparent placeholder:text-slate-400"
-                      />
-                    </td>
-
-                    {/* KHR Amount */}
-                    <td className="p-0 border-r border-[#e4e3f0]">
-                      <input
-                        type="number"
-                        min={0}
-                        step={1000}
-                        value={entry.amountKhr === 0 ? '' : entry.amountKhr}
-                        data-cell-row={rowIndex}
-                        data-cell-col={4}
-                        onChange={(e) => {
-                          const raw = e.target.value;
-                          const num = raw === '' ? 0 : Math.max(0, Number(raw));
-                          onUpdateEntry(entry.id, {
-                            amountKhr: Number.isFinite(num) ? num : 0,
-                          });
-                        }}
-                        onKeyDown={(e) => handleCellKeyDown(e, rowIndex, 4)}
-                        placeholder="0"
-                        className="sheet-cell-input w-full h-11 px-2.5 text-right text-[15px] font-semibold tabular-nums text-[#1c1a30] bg-transparent placeholder:text-slate-400"
-                      />
-                    </td>
-
-                    {/* Auto-Calculated Total (USD) */}
-                    <td className="px-3.5 py-2 text-right text-[15px] font-bold tabular-nums text-[#252340] bg-[#f4f3fc] border-r border-[#e4e3f0] select-all">
-                      {rowTotalUsd > 0 ? formatUsd(rowTotalUsd) : '—'}
-                    </td>
-
-                    {/* Notes */}
-                    <td className="p-0 border-r border-[#e4e3f0]">
-                      <input
-                        type="text"
-                        value={entry.notes}
-                        data-cell-row={rowIndex}
-                        data-cell-col={5}
-                        onChange={(e) =>
-                          onUpdateEntry(entry.id, { notes: e.target.value })
-                        }
-                        onKeyDown={(e) => handleCellKeyDown(e, rowIndex, 5)}
-                        placeholder={t.notesPlaceholder}
-                        className="sheet-cell-input khmer-text w-full h-11 px-2.5 text-sm text-slate-700 bg-transparent placeholder:text-slate-400"
-                      />
-                    </td>
-
-                    {/* Delete Action — always clearly visible & easy to click */}
-                    <td className="text-center p-0">
-                      <button
-                        type="button"
-                        onClick={() => onDeleteEntry(entry.id)}
-                        aria-label={t.deleteRowTitle}
-                        title={t.deleteRowTitle}
-                        className="apple-press p-2 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-full cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#564ec2]"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    </td>
-                  </tr>
-                );
-              })
+              entries.map((entry, rowIndex) => (
+                <DesktopGuestRow
+                  key={entry.id}
+                  entry={entry}
+                  rowIndex={rowIndex}
+                  exchangeRate={exchangeRate}
+                  categoryOptions={categoryOptions}
+                  giftTypeOptions={giftTypeOptions}
+                  t={t}
+                  onUpdateEntry={onUpdateEntry}
+                  onDeleteEntry={onDeleteEntry}
+                  onCellKeyDown={handleCellKeyDown}
+                />
+              ))
             )}
 
             {/* Quick Add Row */}
