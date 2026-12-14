@@ -71,18 +71,13 @@ function createEmptyEntry(defaultCategoryId: string): GiftEntry {
 
 function createInitialState(): LedgerState {
   const today = new Date().toISOString().slice(0, 10);
-  const firstCatId = DEFAULT_CATEGORIES[0].id;
   return {
     language: 'km',
     eventTitle: TRANSLATIONS.km.defaultEventTitle,
     eventDate: today,
     exchangeRate: DEFAULT_EXCHANGE_RATE,
     categories: DEFAULT_CATEGORIES,
-    entries: [
-      createEmptyEntry(firstCatId),
-      createEmptyEntry(firstCatId),
-      createEmptyEntry(firstCatId),
-    ],
+    entries: [],
   };
 }
 
@@ -299,10 +294,7 @@ export default function App() {
             const sanitized = sanitizeLedgerState(res.data);
             setLedger({
               ...sanitized,
-              entries:
-                sanitized.entries.length > 0
-                  ? sanitized.entries
-                  : [createEmptyEntry(sanitized.categories[0].id)],
+              entries: sanitized.entries.filter(isPopulatedEntry),
             });
           }
         } else {
@@ -311,10 +303,7 @@ export default function App() {
             const sanitized = sanitizeLedgerState(JSON.parse(raw) as LedgerState);
             setLedger({
               ...sanitized,
-              entries:
-                sanitized.entries.length > 0
-                  ? sanitized.entries
-                  : [createEmptyEntry(sanitized.categories[0].id)],
+              entries: sanitized.entries.filter(isPopulatedEntry),
             });
           }
         }
@@ -390,11 +379,9 @@ export default function App() {
           const blankDrafts = prev.entries.filter(
             (e) => !isPopulatedEntry(e) && !remoteIds.has(e.id)
           );
-          const defaultCat = prev.categories[0]?.id ?? 'dad-relative';
-          const merged = [...remoteEntries, ...blankDrafts];
           return {
             ...prev,
-            entries: merged.length > 0 ? merged : [createEmptyEntry(defaultCat)],
+            entries: [...remoteEntries, ...blankDrafts],
           };
         });
       },
@@ -718,14 +705,7 @@ export default function App() {
         );
       }
 
-      const defaultCat = res.state.categories[0]?.id ?? 'dad-relative';
-      setLedger({
-        ...res.state,
-        entries:
-          res.state.entries.length > 0
-            ? res.state.entries
-            : [createEmptyEntry(defaultCat)],
-      });
+      setLedger(res.state);
       deleteEntryIfConnected(id);
     },
     [deleteEntryIfConnected, showToast, t.crudErrors, t.deletedGuestToast]

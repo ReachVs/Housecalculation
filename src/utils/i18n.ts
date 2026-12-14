@@ -40,6 +40,7 @@ export interface Translations {
   guestNamePlaceholder: string;
   notesPlaceholder: string;
   noMatchingGuests: string;
+  noGuestsYet: string;
   addNewRowHint: string;
   filteredSum: string;
   grandTotal: string;
@@ -148,6 +149,7 @@ const EN: Translations = {
   guestNamePlaceholder: 'Type guest name (EN or ខ្មែរ)...',
   notesPlaceholder: 'e.g. ABA, Envelope, Gift item...',
   noMatchingGuests: 'No matching guests found. Try clearing your search/filter or add a new guest.',
+  noGuestsYet: 'No guests recorded yet. Click Add Guest to start.',
   addNewRowHint: 'Add new guest row (or press Enter on the last row)',
   filteredSum: 'FILTERED SUM',
   grandTotal: 'GRAND TOTAL',
@@ -278,6 +280,7 @@ const KM: Translations = {
   guestNamePlaceholder: 'វាយឈ្មោះភ្ញៀវ (ខ្មែរ ឬ អង់គ្លេស)...',
   notesPlaceholder: 'ឧ. ABA, ស្រោមសំបុត្រ, ឆ្នាំងបាយ...',
   noMatchingGuests: 'រកមិនឃើញឈ្មោះភ្ញៀវទេ។ សូមសម្អាតការស្វែងរក ឬ បន្ថែមភ្ញៀវថ្មី។',
+  noGuestsYet: 'មិនទាន់មានទិន្នន័យភ្ញៀវនៅឡើយទេ។ សូមចុច បន្ថែមភ្ញៀវ ដើម្បីចាប់ផ្តើម។',
   addNewRowHint: 'បន្ថែមជួរភ្ញៀវថ្មី (ឬ ចុច Enter នៅជួរចុងក្រោយ)',
   filteredSum: 'សរុបដែលបានត្រង',
   grandTotal: 'សរុបរួមទាំងអស់',

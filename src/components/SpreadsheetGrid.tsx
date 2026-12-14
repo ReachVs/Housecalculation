@@ -455,7 +455,7 @@ export const SpreadsheetGrid: React.FC<SpreadsheetGridProps> = ({
       <div className="md:hidden p-2.5 space-y-2 bg-[#fafafe]">
         {entries.length === 0 ? (
           <div className="py-10 text-center text-sm text-slate-500">
-            {t.noMatchingGuests}
+            {isFiltered ? t.noMatchingGuests : t.noGuestsYet}
           </div>
         ) : (
           entries.map((entry, rowIndex) => (
@@ -569,7 +569,7 @@ export const SpreadsheetGrid: React.FC<SpreadsheetGridProps> = ({
             {entries.length === 0 ? (
               <tr>
                 <td colSpan={9} className="py-12 text-center text-slate-400">
-                  {t.noMatchingGuests}
+                  {isFiltered ? t.noMatchingGuests : t.noGuestsYet}
                 </td>
               </tr>
             ) : (
