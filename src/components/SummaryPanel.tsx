@@ -1,10 +1,12 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   Users,
   DollarSign,
   Banknote,
   Calculator,
   PieChart,
+  Eye,
+  EyeOff,
 } from 'lucide-react';
 import {
   CATEGORY_COLOR_STYLES,
@@ -16,6 +18,8 @@ import {
 import { formatKhr, formatUsd } from '../utils/calculations';
 import { getCategoryLabel, TRANSLATIONS } from '../utils/i18n';
 
+const BALANCE_BLUR_STORAGE_KEY = 'housewarming-ledger-balance-blurred-v1';
+
 interface KpiStripProps {
   language: Language;
   grandTotals: GrandTotals;
@@ -23,15 +27,55 @@ interface KpiStripProps {
 
 export const KpiStrip: React.FC<KpiStripProps> = ({ language, grandTotals }) => {
   const t = TRANSLATIONS[language];
+  const [isBalanceBlurred, setIsBalanceBlurred] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(BALANCE_BLUR_STORAGE_KEY) === 'true';
+    } catch {
+      return false;
+    }
+  });
+
+  const toggleBalanceBlur = () => {
+    setIsBalanceBlurred((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem(BALANCE_BLUR_STORAGE_KEY, String(next));
+      } catch {
+        // Ignore storage errors (e.g. private browsing restrictions)
+      }
+      return next;
+    });
+  };
+
+  const balanceBlurClass = isBalanceBlurred
+    ? 'blur-[8px] select-none transition-[filter] duration-200'
+    : 'blur-0 transition-[filter] duration-200';
+  const toggleLabel = isBalanceBlurred ? t.showBalance : t.hideBalance;
 
   return (
     <section className="px-3 md:px-4 pt-2 pb-1.5 md:py-2.5 shrink-0">
       {/* Mobile (< md): Single Compact Bento Card — zero stacked card pile-up */}
       <div className="md:hidden bloom-lavender-card rounded-2xl border border-[#d0d2ef] px-3.5 py-2.5 shadow-2xs">
         <div className="flex items-center justify-between gap-2">
-          <span className="text-[11px] font-semibold text-[#2e2959] truncate">
-            {t.combinedGrandTotal}
-          </span>
+          <div className="flex items-center gap-1.5 min-w-0">
+            <span className="text-[11px] font-semibold text-[#2e2959] truncate">
+              {t.combinedGrandTotal}
+            </span>
+            <button
+              type="button"
+              onClick={toggleBalanceBlur}
+              aria-label={toggleLabel}
+              aria-pressed={isBalanceBlurred}
+              title={toggleLabel}
+              className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-white/80 hover:bg-white text-[#2e2959] transition-colors cursor-pointer shrink-0"
+            >
+              {isBalanceBlurred ? (
+                <EyeOff className="w-3.5 h-3.5" />
+              ) : (
+                <Eye className="w-3.5 h-3.5" />
+              )}
+            </button>
+          </div>
           <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#252340] bg-white/85 px-2 py-0.5 rounded-full tabular-nums shrink-0">
             <Users className="w-3 h-3 text-[#564ec2]" />
             {grandTotals.guestCount}{' '}
@@ -40,24 +84,28 @@ export const KpiStrip: React.FC<KpiStripProps> = ({ language, grandTotals }) => 
         </div>
 
         <div className="flex items-baseline justify-between gap-2 mt-1">
-          <span className="display-figure text-xl font-bold text-[#1c1a30] tabular-nums">
+          <span
+            className={`display-figure text-xl font-bold text-[#1c1a30] tabular-nums ${balanceBlurClass}`}
+          >
             {formatUsd(grandTotals.combinedUsd)}
           </span>
           <span className="text-xs font-semibold text-[#2e2959] bg-white/80 px-2 py-0.5 rounded-full tabular-nums whitespace-nowrap">
-            ≈ {formatKhr(grandTotals.combinedKhr)}
+            <span className={balanceBlurClass}>
+              ≈ {formatKhr(grandTotals.combinedKhr)}
+            </span>
           </span>
         </div>
 
         <div className="grid grid-cols-2 gap-2 mt-2 pt-2 border-t border-[#252340]/10">
           <div className="flex items-center justify-between gap-1 bg-[#252340] text-white rounded-xl px-2.5 py-1.5 min-w-0">
             <span className="text-[10px] font-medium text-[#d8d6fa] shrink-0">USD</span>
-            <span className="text-xs font-bold tabular-nums truncate">
+            <span className={`text-xs font-bold tabular-nums truncate ${balanceBlurClass}`}>
               {formatUsd(grandTotals.totalUsd)}
             </span>
           </div>
           <div className="flex items-center justify-between gap-1 bg-[#2d2a4d] text-white rounded-xl px-2.5 py-1.5 min-w-0">
             <span className="text-[10px] font-medium text-[#d8d6fa] shrink-0">KHR</span>
-            <span className="text-xs font-bold tabular-nums truncate">
+            <span className={`text-xs font-bold tabular-nums truncate ${balanceBlurClass}`}>
               {formatKhr(grandTotals.totalKhr)}
             </span>
           </div>
@@ -69,15 +117,35 @@ export const KpiStrip: React.FC<KpiStripProps> = ({ language, grandTotals }) => 
         {/* Hero Soft Lavender Gradient Card: Combined Grand Total */}
         <div className="md:col-span-5 bloom-lavender-card rounded-2xl border border-[#d0d2ef] px-4 py-2.5 shadow-2xs flex items-center justify-between min-w-0">
           <div className="min-w-0">
-            <div className="text-xs font-semibold text-[#2e2959] truncate">
-              {t.combinedGrandTotal}
+            <div className="flex items-center gap-1.5">
+              <div className="text-xs font-semibold text-[#2e2959] truncate">
+                {t.combinedGrandTotal}
+              </div>
+              <button
+                type="button"
+                onClick={toggleBalanceBlur}
+                aria-label={toggleLabel}
+                aria-pressed={isBalanceBlurred}
+                title={toggleLabel}
+                className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-white/75 hover:bg-white text-[#2e2959] transition-colors cursor-pointer shrink-0"
+              >
+                {isBalanceBlurred ? (
+                  <EyeOff className="w-3.5 h-3.5" />
+                ) : (
+                  <Eye className="w-3.5 h-3.5" />
+                )}
+              </button>
             </div>
             <div className="flex items-baseline gap-2 flex-wrap mt-1">
-              <span className="display-figure text-xl xl:text-2xl font-bold text-[#1c1a30] tabular-nums">
+              <span
+                className={`display-figure text-xl xl:text-2xl font-bold text-[#1c1a30] tabular-nums ${balanceBlurClass}`}
+              >
                 {formatUsd(grandTotals.combinedUsd)}
               </span>
               <span className="text-xs font-semibold text-[#2e2959] bg-white/85 px-2.5 py-0.5 rounded-full tabular-nums whitespace-nowrap">
-                ≈ {formatKhr(grandTotals.combinedKhr)}
+                <span className={balanceBlurClass}>
+                  ≈ {formatKhr(grandTotals.combinedKhr)}
+                </span>
               </span>
             </div>
           </div>
@@ -92,7 +160,9 @@ export const KpiStrip: React.FC<KpiStripProps> = ({ language, grandTotals }) => 
             <div className="text-xs font-medium text-[#e0defa] truncate">
               {t.cashReceivedUsd}
             </div>
-            <div className="display-figure text-lg xl:text-xl font-bold text-white tabular-nums mt-1 truncate">
+            <div
+              className={`display-figure text-lg xl:text-xl font-bold text-white tabular-nums mt-1 truncate ${balanceBlurClass}`}
+            >
               {formatUsd(grandTotals.totalUsd)}
             </div>
           </div>
@@ -107,7 +177,9 @@ export const KpiStrip: React.FC<KpiStripProps> = ({ language, grandTotals }) => 
             <div className="text-xs font-medium text-[#e0defa] truncate">
               {t.cashReceivedKhr}
             </div>
-            <div className="display-figure text-lg xl:text-xl font-bold text-white tabular-nums mt-1 truncate">
+            <div
+              className={`display-figure text-lg xl:text-xl font-bold text-white tabular-nums mt-1 truncate ${balanceBlurClass}`}
+            >
               {formatKhr(grandTotals.totalKhr)}
             </div>
           </div>

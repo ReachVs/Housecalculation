@@ -23,6 +23,8 @@ export interface Translations {
   cashReceivedKhr: string;
   rawKhrSum: string;
   combinedGrandTotal: string;
+  hideBalance: string;
+  showBalance: string;
   categorySummaryTitle: string;
   clickCategoryToFilter: string;
   colCategory: string;
@@ -146,6 +148,8 @@ const EN: Translations = {
   cashReceivedKhr: 'Cash Received (KHR)',
   rawKhrSum: 'Raw KHR column sum',
   combinedGrandTotal: 'Combined Grand Total',
+  hideBalance: 'Hide balances',
+  showBalance: 'Show balances',
   categorySummaryTitle: 'Category Summary & Breakdown',
   clickCategoryToFilter: '(Click any category to filter the table)',
   colCategory: 'Category',
@@ -291,6 +295,8 @@ const KM: Translations = {
   cashReceivedKhr: 'ប្រាក់រៀលសរុប (KHR)',
   rawKhrSum: 'សរុបជួរឈរប្រាក់រៀល',
   combinedGrandTotal: 'សរុបទឹកប្រាក់ទាំងអស់',
+  hideBalance: 'លាក់ទឹកប្រាក់សរុប',
+  showBalance: 'បង្ហាញទឹកប្រាក់សរុប',
   categorySummaryTitle: 'សង្ខេបតាមក្រុមភ្ញៀវ',
   clickCategoryToFilter: '(ចុចលើក្រុមណាមួយដើម្បីត្រងតារាង)',
   colCategory: 'ក្រុមភ្ញៀវ',
