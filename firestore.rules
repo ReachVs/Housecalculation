@@ -4,9 +4,14 @@ rules_version = '2';
 // Assumed Data Model
 // ===============================================================
 //
-// Authentication:
-//   - Firebase Anonymous Auth (`request.auth != null`).
-//   - Access is capability-based via a shared Event / Room Code (`roomCode`).
+// Authentication & Authorization:
+//   - STRICT Firebase Email/Password Authentication REQUIRED:
+//     `request.auth != null && request.auth.token.firebase.sign_in_provider == 'password'`.
+//   - Anonymous Auth (`sign_in_provider == 'anonymous'`) and all other providers
+//     are explicitly BLOCKED at the database layer, even if accidentally enabled
+//     in Firebase Console.
+//   - Only staff accounts provisioned by the admin in Firebase Console
+//     (Email/Password) can read or write ledgers and guest entries.
 //   - Listing `ledgers` is explicitly denied so room codes cannot be enumerated.
 //
 // Collection: ledgers
@@ -43,14 +48,15 @@ service cloud.firestore {
     // Helper Functions
     // ===============================================================
 
-    // Check if the request is from an authenticated user (including Anonymous Auth)
-    function isAuthenticated() {
-      return request.auth != null;
+    // Require strict Firebase Email/Password Authentication (blocks Anonymous Auth and other providers)
+    function isAuthorizedStaff() {
+      return request.auth != null &&
+        request.auth.token.firebase.sign_in_provider == 'password';
     }
 
-    // Check if user owns a user-scoped resource
+    // Check if authorized staff user owns a user-scoped resource
     function isOwner(userId) {
-      return isAuthenticated() && request.auth.uid == userId;
+      return isAuthorizedStaff() && request.auth.uid == userId;
     }
 
     // Verify uid field matches caller on create (if present)
@@ -195,16 +201,17 @@ service cloud.firestore {
     // ===============================================================
 
     match /ledgers/{roomCode} {
-      // Allow direct lookup by known roomCode only; deny collection listing to prevent enumeration
-      allow get: if isAuthenticated() && isValidRoomCode(roomCode);
+      // Allow direct lookup by known roomCode only for authorized Email/Password staff;
+      // deny collection listing to prevent enumeration
+      allow get: if isAuthorizedStaff() && isValidRoomCode(roomCode);
       allow list: if false;
 
-      // Allow authenticated room members to create or update the ledger with strict schema validation
-      allow create: if isAuthenticated() &&
+      // Allow authorized Email/Password staff to create or update the ledger with strict schema validation
+      allow create: if isAuthorizedStaff() &&
         isValidRoomCode(roomCode) &&
         isValidLedger(request.resource.data);
 
-      allow update: if isAuthenticated() &&
+      allow update: if isAuthorizedStaff() &&
         isValidRoomCode(roomCode) &&
         isValidLedger(request.resource.data);
 
@@ -213,20 +220,20 @@ service cloud.firestore {
 
       // Guest gift entries under a specific event ledger
       match /entries/{entryId} {
-        allow get, list: if isAuthenticated() && isValidRoomCode(roomCode);
+        allow get, list: if isAuthorizedStaff() && isValidRoomCode(roomCode);
 
-        allow create: if isAuthenticated() &&
+        allow create: if isAuthorizedStaff() &&
           isValidRoomCode(roomCode) &&
           ledgerExistsAfter(roomCode) &&
           isValidEntry(request.resource.data, entryId);
 
-        allow update: if isAuthenticated() &&
+        allow update: if isAuthorizedStaff() &&
           isValidRoomCode(roomCode) &&
           ledgerExists(roomCode) &&
           isValidEntry(request.resource.data, entryId) &&
           areImmutableFieldsUnchanged(['id', 'createdAt']);
 
-        allow delete: if isAuthenticated() &&
+        allow delete: if isAuthorizedStaff() &&
           isValidRoomCode(roomCode) &&
           ledgerExists(roomCode);
       }

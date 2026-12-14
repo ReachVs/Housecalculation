@@ -1,5 +1,13 @@
 import { FirebaseApp, FirebaseOptions, getApps, initializeApp } from 'firebase/app';
-import { getAuth, signInAnonymously } from 'firebase/auth';
+import {
+  browserLocalPersistence,
+  getAuth,
+  onAuthStateChanged,
+  setPersistence,
+  signInWithEmailAndPassword,
+  signOut,
+  User,
+} from 'firebase/auth';
 import {
   collection,
   deleteDoc,
@@ -246,11 +254,49 @@ function getOrInitFirestore(config: FirebaseWebConfig): {
   return { app, db };
 }
 
+export function subscribeAuthState(
+  config: FirebaseWebConfig,
+  callback: (user: User | null) => void
+): () => void {
+  const { app } = getOrInitFirestore(config);
+  const auth = getAuth(app);
+  return onAuthStateChanged(auth, (user) => {
+    // Only accept real password-authenticated accounts (reject anonymous sessions)
+    if (user && !user.isAnonymous) {
+      callback(user);
+    } else {
+      callback(null);
+    }
+  });
+}
+
+export async function signInStaffWithEmailPassword(
+  config: FirebaseWebConfig,
+  email: string,
+  password: string
+): Promise<User> {
+  const { app } = getOrInitFirestore(config);
+  const auth = getAuth(app);
+  await setPersistence(auth, browserLocalPersistence);
+  const credential = await signInWithEmailAndPassword(
+    auth,
+    email.trim(),
+    password
+  );
+  return credential.user;
+}
+
+export async function signOutStaff(config: FirebaseWebConfig): Promise<void> {
+  const { app } = getOrInitFirestore(config);
+  const auth = getAuth(app);
+  await signOut(auth);
+}
+
 export async function ensureSignedIn(config: FirebaseWebConfig): Promise<Firestore> {
   const { app, db } = getOrInitFirestore(config);
   const auth = getAuth(app);
-  if (!auth.currentUser && navigator.onLine) {
-    await signInAnonymously(auth);
+  if (!auth.currentUser || auth.currentUser.isAnonymous) {
+    throw new Error('Authentication required. Please sign in first.');
   }
   return db;
 }

@@ -13,6 +13,7 @@ import {
   SlidersHorizontal,
   Cloud,
   CloudOff,
+  LogOut,
   X,
 } from 'lucide-react';
 import { Category, Language, TextScale } from '../types/ledger';
@@ -44,6 +45,8 @@ interface ToolbarProps {
   syncState: CloudSyncState;
   roomCode: string;
   onOpenCloudSync: () => void;
+  userEmail?: string | null;
+  onSignOut?: () => void;
 }
 
 export const Toolbar: React.FC<ToolbarProps> = ({
@@ -71,6 +74,8 @@ export const Toolbar: React.FC<ToolbarProps> = ({
   syncState,
   roomCode,
   onOpenCloudSync,
+  userEmail,
+  onSignOut,
 }) => {
   const t = TRANSLATIONS[language];
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -335,6 +340,25 @@ export const Toolbar: React.FC<ToolbarProps> = ({
                 <span className="truncate">{t.loadExample}</span>
               </button>
             )}
+
+            {onSignOut && (
+              <div className="pt-2 border-t border-[#e4e3f0] flex items-center justify-between gap-2">
+                <span className="text-[11px] font-medium text-slate-600 truncate">
+                  {userEmail ?? ''}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    onSignOut();
+                  }}
+                  className="apple-press inline-flex items-center gap-1 px-3 py-1 text-xs font-semibold text-rose-700 bg-rose-50 border border-rose-200 rounded-full whitespace-nowrap cursor-pointer shrink-0"
+                >
+                  <LogOut className="w-3 h-3" />
+                  {t.signOutBtn}
+                </button>
+              </div>
+            )}
           </div>
         )}
 
@@ -520,6 +544,18 @@ export const Toolbar: React.FC<ToolbarProps> = ({
               />
               <span className="text-xs font-bold text-[#252340]">៛</span>
             </div>
+
+            {onSignOut && (
+              <button
+                type="button"
+                onClick={onSignOut}
+                title={userEmail ? `${t.signOutBtn} (${userEmail})` : t.signOutBtn}
+                className="apple-press inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-full whitespace-nowrap cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500"
+              >
+                <LogOut className="w-3.5 h-3.5 shrink-0" />
+                <span className="hidden xl:inline">{t.signOutBtn}</span>
+              </button>
+            )}
           </div>
         </div>
 

@@ -108,6 +108,20 @@ export interface Translations {
   clearConfigBtn: string;
   invalidFirebaseConfigError: string;
   invalidEventCodeError: string;
+  loginTitle: string;
+  loginSubtitle: string;
+  emailLabel: string;
+  emailPlaceholder: string;
+  passwordLabel: string;
+  passwordPlaceholder: string;
+  signInBtn: string;
+  signingInBtn: string;
+  signOutBtn: string;
+  loginInvalidCredentials: string;
+  loginTooManyAttempts: string;
+  loginNetworkError: string;
+  loginConfigMissing: string;
+  checkingSession: string;
 }
 
 const EN: Translations = {
@@ -239,6 +253,20 @@ const EN: Translations = {
   clearConfigBtn: 'Reset Config',
   invalidFirebaseConfigError: 'Could not read Firebase config. Make sure apiKey, authDomain, projectId, and appId are included.',
   invalidEventCodeError: 'Event code must be 6–32 characters (letters, numbers, or hyphens).',
+  loginTitle: 'Authorized Staff Sign In',
+  loginSubtitle: 'Sign in with your authorized account to access and sync the gift ledger.',
+  emailLabel: 'Email',
+  emailPlaceholder: 'you@example.com',
+  passwordLabel: 'Password',
+  passwordPlaceholder: 'Enter password',
+  signInBtn: 'Sign In',
+  signingInBtn: 'Signing in...',
+  signOutBtn: 'Sign Out',
+  loginInvalidCredentials: 'Invalid email or password.',
+  loginTooManyAttempts: 'Too many failed attempts. Please wait a few minutes and try again.',
+  loginNetworkError: 'Network error. Connect to the internet to sign in for the first time.',
+  loginConfigMissing: 'Authentication is not configured. Contact the administrator.',
+  checkingSession: 'Verifying session...',
 };
 
 const KM: Translations = {
@@ -370,6 +398,20 @@ const KM: Translations = {
   clearConfigBtn: 'លុបការកំណត់',
   invalidFirebaseConfigError: 'មិនអាចអានការកំណត់ Firebase បានទេ។ សូមពិនិត្យថាមាន apiKey, authDomain, projectId និង appId។',
   invalidEventCodeError: 'កូដកម្មវិធីត្រូវមាន ៦–៣២ តួអក្សរ (អក្សរអង់គ្លេស លេខ ឬ -)។',
+  loginTitle: 'ចូលប្រើប្រាស់សម្រាប់អ្នកគ្រប់គ្រង',
+  loginSubtitle: 'សូមចូលគណនីដែលបានអនុញ្ញាត ដើម្បីចូលមើល និងកត់ត្រាបញ្ជីចំណងដៃ។',
+  emailLabel: 'អ៊ីមែល',
+  emailPlaceholder: 'you@example.com',
+  passwordLabel: 'ពាក្យសម្ងាត់',
+  passwordPlaceholder: 'បញ្ចូលពាក្យសម្ងាត់',
+  signInBtn: 'ចូលប្រើប្រាស់',
+  signingInBtn: 'កំពុងផ្ទៀងផ្ទាត់...',
+  signOutBtn: 'ចាកចេញ',
+  loginInvalidCredentials: 'អ៊ីមែល ឬ ពាក្យសម្ងាត់មិនត្រឹមត្រូវទេ។',
+  loginTooManyAttempts: 'ព្យាយាមខុសច្រើនដងពេក។ សូមរង់ចាំបន្តិចរួចសាកល្បងម្តងទៀត។',
+  loginNetworkError: 'មិនមានអ៊ីនធឺណិត។ សូមភ្ជាប់អ៊ីនធឺណិតដើម្បីចូលប្រើប្រាស់លើកដំបូង។',
+  loginConfigMissing: 'មិនទាន់បានកំណត់ប្រព័ន្ធផ្ទៀងផ្ទាត់ទេ។ សូមទាក់ទងអ្នកគ្រប់គ្រង។',
+  checkingSession: 'កំពុងពិនិត្យសិទ្ធិចូលប្រើ...',
 };
 
 export const TRANSLATIONS: Record<Language, Translations> = {

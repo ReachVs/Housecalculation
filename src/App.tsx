@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Table2, PieChart, RotateCcw, WifiOff } from 'lucide-react';
+import { Table2, PieChart, RotateCcw, WifiOff, Loader2 } from 'lucide-react';
+import type { User } from 'firebase/auth';
 import {
   Category,
   CategoryColor,
@@ -41,6 +42,7 @@ import { CategoryManagerModal } from './components/CategoryManagerModal';
 import { AddGuestModal } from './components/AddGuestModal';
 import { ConfirmDeleteModal } from './components/ConfirmDeleteModal';
 import { CloudSyncModal } from './components/CloudSyncModal';
+import { LoginScreen } from './components/LoginScreen';
 import {
   CloudSyncState,
   connectAndSubscribeRoom,
@@ -50,6 +52,8 @@ import {
   getSavedRoomCode,
   saveFirebaseConfig,
   saveRoomCode,
+  signOutStaff,
+  subscribeAuthState,
   syncEntryToCloud,
   syncMetaToCloud,
 } from './services/firebaseSync';
@@ -226,6 +230,8 @@ export default function App() {
   const [firebaseConfig, setFirebaseConfig] = useState<FirebaseWebConfig | null>(() =>
     getActiveFirebaseConfig()
   );
+  const [authUser, setAuthUser] = useState<User | null>(null);
+  const [authChecked, setAuthChecked] = useState<boolean>(false);
   const [roomCode, setRoomCode] = useState<string>(() => getSavedRoomCode());
   const [syncState, setSyncState] = useState<CloudSyncState>('local');
   const [syncError, setSyncError] = useState<string | null>(null);
@@ -350,9 +356,23 @@ export default function App() {
     };
   }, [ledger, isLoaded]);
 
+  // Subscribe to Firebase Auth state (strict password-provider authentication)
+  useEffect(() => {
+    if (!firebaseConfig) {
+      setAuthUser(null);
+      setAuthChecked(true);
+      return;
+    }
+    const unsubscribe = subscribeAuthState(firebaseConfig, (user) => {
+      setAuthUser(user);
+      setAuthChecked(true);
+    });
+    return () => unsubscribe();
+  }, [firebaseConfig]);
+
   // Real-time Firestore cloud sync with offline IndexedDB persistence
   useEffect(() => {
-    if (!isLoaded || !firebaseConfig || !roomCode) {
+    if (!authUser || !isLoaded || !firebaseConfig || !roomCode) {
       setSyncState('local');
       setSyncError(null);
       return;
@@ -409,7 +429,7 @@ export default function App() {
       cancelled = true;
       unsubscribe?.();
     };
-  }, [firebaseConfig, roomCode, isLoaded]);
+  }, [authUser, firebaseConfig, roomCode, isLoaded]);
 
   const scheduleMetaSync = useCallback(
     (nextLedger: LedgerState) => {
@@ -828,6 +848,39 @@ export default function App() {
     }
   };
 
+  const handleSignOut = useCallback(async () => {
+    if (!firebaseConfig) return;
+    try {
+      await signOutStaff(firebaseConfig);
+      setSyncState('local');
+      setSyncError(null);
+    } catch (err) {
+      console.error('Sign out error:', err);
+    }
+  }, [firebaseConfig]);
+
+  if (!authChecked) {
+    return (
+      <div
+        lang={language}
+        className="h-dvh w-full flex flex-col items-center justify-center gap-3 bg-[#f5f5f9] text-[#252340]"
+      >
+        <Loader2 className="w-7 h-7 animate-spin text-[#564ec2]" />
+        <p className="text-sm font-semibold">{t.checkingSession}</p>
+      </div>
+    );
+  }
+
+  if (!authUser) {
+    return (
+      <LoginScreen
+        language={language}
+        onLanguageChange={handleLanguageChange}
+        firebaseConfig={firebaseConfig}
+      />
+    );
+  }
+
   return (
     <div
       lang={language}
@@ -868,6 +921,8 @@ export default function App() {
         syncState={syncState}
         roomCode={roomCode}
         onOpenCloudSync={() => setIsCloudSyncModalOpen(true)}
+        userEmail={authUser.email}
+        onSignOut={handleSignOut}
       />
 
       {/* Unified scroll container on mobile (< md) so KPI strip scrolls naturally with content; fixed flex column on desktop (>= md) */}
