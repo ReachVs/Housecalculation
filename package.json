@@ -1,0 +1,40 @@
+{
+  "name": "housewarming-gift-ledger",
+  "version": "1.0.0",
+  "description": "Excel-like desktop ledger for housewarming & wedding cash gift tracking with KHR/USD dual-currency calculation and category summaries.",
+  "main": "electron/main.cjs",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host",
+    "dev:vite": "vite --host",
+    "dev:electron": "wait-on http://localhost:5173 && ELECTRON_DEV=1 electron .",
+    "dev:desktop": "concurrently -k \"npm run dev:vite\" \"npm run dev:electron\"",
+    "build": "tsc -b && vite build",
+    "preview": "vite preview --host",
+    "start": "electron .",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "firebase": "^13.5.0",
+    "lucide-react": "^0.511.0",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "xlsx": "^0.18.5"
+  },
+  "devDependencies": {
+    "@fontsource/kantumruy-pro": "^5.3.1",
+    "@tailwindcss/vite": "^4.1.7",
+    "@types/react": "^19.1.2",
+    "@types/react-dom": "^19.1.2",
+    "@vitejs/plugin-react": "^4.4.1",
+    "concurrently": "^9.1.2",
+    "electron": "^36.2.0",
+    "tailwindcss": "^4.1.7",
+    "typescript": "^5.8.3",
+    "vite": "^6.3.5",
+    "vite-plugin-pwa": "^2.0.0",
+    "vitest": "^3.1.3",
+    "wait-on": "^8.0.3"
+  }
+}

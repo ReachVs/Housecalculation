@@ -1,0 +1,242 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// Authentication:
+//   - Firebase Anonymous Auth (`request.auth != null`).
+//   - Access is capability-based via a shared Event / Room Code (`roomCode`).
+//   - Listing `ledgers` is explicitly denied so room codes cannot be enumerated.
+//
+// Collection: ledgers
+// Document ID: {roomCode} — uppercase alphanumeric/hyphen string, 6-32 chars
+//   (e.g., `SOKHA-2026`, `HOUSE-4829`).
+// Fields:
+//   - eventTitle: string (required, 0..150 chars) - Event name / heading
+//   - eventDate: string (required, 0..32 chars) - Event date string
+//   - exchangeRate: number (required, 100..100000) - KHR per 1 USD
+//   - categories: list (required, 1..50 items) - Array of Category maps:
+//       { id: string (1..64), name: string (1..50), nameKm?: string (0..50),
+//         color: 'emerald'|'blue'|'indigo'|'amber'|'rose'|'purple'|'teal'|'slate' }
+//   - updatedAt: string (0..64 chars) | timestamp (required) - Last update time
+//
+// Subcollection: ledgers/{roomCode}/entries
+// Document ID: {entryId} — string (1..128 chars, e.g. UUID)
+// Fields:
+//   - id: string (required, immutable, matches entryId, 1..128 chars)
+//   - guestName: string (required, 0..120 chars) - Guest full name
+//   - categoryId: string (required, 1..64 chars) - Foreign key to a category id
+//   - giftType: string (required, in ['cash', 'bank_qr', 'physical'])
+//   - amountUsd: number (required, 0..100000000)
+//   - amountKhr: number (required, 0..1000000000000)
+//   - notes: string (required, 0..300 chars)
+//   - createdAt: string (required, immutable, 1..64 chars) - ISO timestamp string
+//   - updatedAt: string (optional, 0..64 chars) - ISO timestamp string
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    // Check if the request is from an authenticated user (including Anonymous Auth)
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Check if user owns a user-scoped resource
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // Verify uid field matches caller on create (if present)
+    function uidUnchanged() {
+      return !('uid' in request.resource.data) ||
+        request.resource.data.uid == request.auth.uid;
+    }
+
+    // Verify uid field is not modified on update (if present)
+    function uidNotModified() {
+      return !('uid' in request.resource.data) ||
+        request.resource.data.uid == resource.data.uid;
+    }
+
+    // Validate that the document contains all required fields
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    // Validate that the document contains only allowed fields (no schema pollution)
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    // Ensure specified immutable fields are unchanged on update
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    // Validate roomCode format: uppercase alphanumeric and hyphens, 6-32 characters
+    function isValidRoomCode(roomCode) {
+      return roomCode is string && roomCode.matches('^[A-Z0-9-]{6,32}$');
+    }
+
+    // Validate string length bounds
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    // Validate optional string field length bounds
+    function isValidOptionalString(data, field, minLen, maxLen) {
+      return !(field in data) || isValidString(data[field], minLen, maxLen);
+    }
+
+    // Validate number within inclusive [minVal, maxVal] range
+    function isNumberInRange(val, minVal, maxVal) {
+      return val is number && val >= minVal && val <= maxVal;
+    }
+
+    // Validate updatedAt as either a Firestore timestamp or a bounded string
+    function isValidUpdatedAt(val) {
+      return val is timestamp || isValidString(val, 0, 64);
+    }
+
+    // Validate the shape of a single Category map item
+    function isValidCategoryItem(item) {
+      return item is map &&
+        item.keys().hasOnly(['id', 'name', 'nameKm', 'color']) &&
+        item.keys().hasAll(['id', 'name', 'color']) &&
+        isValidString(item.id, 1, 64) &&
+        isValidString(item.name, 1, 50) &&
+        (!('nameKm' in item) || isValidString(item.nameKm, 0, 50)) &&
+        item.color in ['emerald', 'blue', 'indigo', 'amber', 'rose', 'purple', 'teal', 'slate'];
+    }
+
+    // Check parent ledger existence
+    function ledgerExists(roomCode) {
+      return exists(/databases/$(database)/documents/ledgers/$(roomCode));
+    }
+
+    // Check parent ledger existence after a batched write completes
+    function ledgerExistsAfter(roomCode) {
+      return existsAfter(/databases/$(database)/documents/ledgers/$(roomCode));
+    }
+
+    // ===============================================================
+    // Domain Validators (Called in BOTH create and update)
+    // ===============================================================
+
+    function isValidLedger(data) {
+      return hasOnlyAllowedFields([
+          'eventTitle',
+          'eventDate',
+          'exchangeRate',
+          'categories',
+          'updatedAt'
+        ]) &&
+        hasRequiredFields([
+          'eventTitle',
+          'eventDate',
+          'exchangeRate',
+          'categories',
+          'updatedAt'
+        ]) &&
+        isValidString(data.eventTitle, 0, 150) &&
+        isValidString(data.eventDate, 0, 32) &&
+        isNumberInRange(data.exchangeRate, 100, 100000) &&
+        data.categories is list &&
+        data.categories.size() >= 1 &&
+        data.categories.size() <= 50 &&
+        isValidCategoryItem(data.categories[0]) &&
+        isValidUpdatedAt(data.updatedAt);
+    }
+
+    function isValidEntry(data, entryId) {
+      return hasOnlyAllowedFields([
+          'id',
+          'guestName',
+          'categoryId',
+          'giftType',
+          'amountUsd',
+          'amountKhr',
+          'notes',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        hasRequiredFields([
+          'id',
+          'guestName',
+          'categoryId',
+          'giftType',
+          'amountUsd',
+          'amountKhr',
+          'notes',
+          'createdAt'
+        ]) &&
+        isValidString(entryId, 1, 128) &&
+        isValidString(data.id, 1, 128) &&
+        data.id == entryId &&
+        isValidString(data.guestName, 0, 120) &&
+        isValidString(data.categoryId, 1, 64) &&
+        data.giftType in ['cash', 'bank_qr', 'physical'] &&
+        isNumberInRange(data.amountUsd, 0, 100000000) &&
+        isNumberInRange(data.amountKhr, 0, 1000000000000) &&
+        isValidString(data.notes, 0, 300) &&
+        isValidString(data.createdAt, 1, 64) &&
+        isValidOptionalString(data, 'updatedAt', 0, 64);
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    match /ledgers/{roomCode} {
+      // Allow direct lookup by known roomCode only; deny collection listing to prevent enumeration
+      allow get: if isAuthenticated() && isValidRoomCode(roomCode);
+      allow list: if false;
+
+      // Allow authenticated room members to create or update the ledger with strict schema validation
+      allow create: if isAuthenticated() &&
+        isValidRoomCode(roomCode) &&
+        isValidLedger(request.resource.data);
+
+      allow update: if isAuthenticated() &&
+        isValidRoomCode(roomCode) &&
+        isValidLedger(request.resource.data);
+
+      // Prevent accidental or malicious deletion of an entire event ledger
+      allow delete: if false;
+
+      // Guest gift entries under a specific event ledger
+      match /entries/{entryId} {
+        allow get, list: if isAuthenticated() && isValidRoomCode(roomCode);
+
+        allow create: if isAuthenticated() &&
+          isValidRoomCode(roomCode) &&
+          ledgerExistsAfter(roomCode) &&
+          isValidEntry(request.resource.data, entryId);
+
+        allow update: if isAuthenticated() &&
+          isValidRoomCode(roomCode) &&
+          ledgerExists(roomCode) &&
+          isValidEntry(request.resource.data, entryId) &&
+          areImmutableFieldsUnchanged(['id', 'createdAt']);
+
+        allow delete: if isAuthenticated() &&
+          isValidRoomCode(roomCode) &&
+          ledgerExists(roomCode);
+      }
+    }
+
+    // ===============================================================
+    // Default Deny All Other Paths
+    // ===============================================================
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

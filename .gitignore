@@ -1,0 +1,15 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+tsconfig.tsbuildinfo
+
+# Local environment config (use .env.example as template)
+.env
+.env.local
+.env.*.local
+
+# OS & Editor
+.DS_Store
+*.log

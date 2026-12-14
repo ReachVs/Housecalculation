@@ -1,0 +1,164 @@
+@import "tailwindcss";
+
+:root {
+  --bloom-canvas: #f5f5f9;
+  --bloom-surface: #ffffff;
+  --bloom-dark: #252340;
+  --bloom-dark-soft: #2e2b4d;
+  --bloom-accent: #6b63c8;
+  --bloom-border: #e4e3f0;
+  --apple-spring-curve: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@layer base {
+  body {
+    font-family: "Kantumruy Pro", "Khmer Sangam MN", "Khmer OS Siemreap", "Noto Sans Khmer", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background-color: var(--bloom-canvas);
+    color: #1c1a30;
+    margin: 0;
+    font-optical-sizing: auto;
+  }
+}
+
+/* Give Khmer script comfortable vertical room so subscripts (ជើង) & vowels (ស្រៈ) never clip */
+.khmer-text,
+input,
+select {
+  line-height: 1.55;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Apple Design §15: Display figures with optical negative tracking & tight leading */
+.display-figure {
+  font-optical-sizing: auto;
+  letter-spacing: -0.025em;
+  line-height: 1.08;
+}
+
+/* Apple Design §1: Instant pointer-down response */
+.apple-press {
+  transition: transform 100ms ease-out, background-color 180ms ease, color 180ms ease, box-shadow 180ms ease, border-color 180ms ease;
+}
+
+.apple-press:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+/* Apple Design §12: Translucent chrome material with bright light-catching edge */
+.apple-glass-bar {
+  background: rgba(255, 255, 255, 0.78);
+  backdrop-filter: blur(20px) saturate(180%);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+}
+
+.apple-glass-bottom {
+  background: rgba(255, 255, 255, 0.82);
+  backdrop-filter: blur(20px) saturate(180%);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85);
+}
+
+/* Soft lavender gradient inspired by BloomFi "Capital that grows" card */
+.bloom-lavender-card {
+  background: linear-gradient(135deg, #ececfa 0%, #dcdff8 52%, #c9cdf2 100%);
+}
+
+/* WCAG 2.2 Focus Not Obscured: keep focused cells clear of sticky header & footer */
+.sheet-scroll-container {
+  scroll-padding-top: 52px;
+  scroll-padding-bottom: 58px;
+}
+
+/* Apple Design §15 Dynamic Type: comfortable & large scales that still fit cleanly on laptop screens */
+html[data-text-scale="comfortable"] {
+  font-size: 15px;
+}
+
+html[data-text-scale="large"] {
+  font-size: 16.5px;
+}
+
+/* Excel-like cell focus ring — unmistakable high-contrast highlight for easy tracking */
+.sheet-cell-input:focus {
+  outline: 2.5px solid #564ec2;
+  outline-offset: -2.5px;
+  background-color: #f4f3fc;
+  position: relative;
+  z-index: 10;
+}
+
+/* Apple Design §12: Materialize animation for modals & sheets */
+@keyframes appleMaterialize {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.975);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes appleSheetEnter {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-apple-materialize {
+  animation: appleMaterialize 240ms var(--apple-spring-curve) both;
+}
+
+.animate-apple-sheet {
+  animation: appleSheetEnter 200ms var(--apple-spring-curve) both;
+}
+
+/* Hide number input spinners for cleaner Excel feel */
+input[type="number"]::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+input[type="number"] {
+  -moz-appearance: textfield;
+}
+
+/* Apple Design §14 & WCAG: Reduced motion, reduced transparency & high contrast */
+@media (prefers-reduced-motion: reduce) {
+  .apple-press,
+  .animate-apple-materialize,
+  .animate-apple-sheet {
+    animation: none !important;
+    transition: opacity 150ms ease !important;
+    transform: none !important;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .apple-glass-bar,
+  .apple-glass-bottom {
+    background: #ffffff;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}
+
+@media (prefers-contrast: more) {
+  :root {
+    --bloom-border: #9e9bc4;
+  }
+  .apple-glass-bar,
+  .apple-glass-bottom {
+    background: #ffffff;
+    backdrop-filter: none;
+  }
+}
